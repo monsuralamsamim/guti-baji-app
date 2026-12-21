@@ -1,0 +1,1639 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="assets/guti-baji-logo.jpg" />
+    <title>গুটি বাজি</title>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      :root {
+        --bg1: #1d4ed8; --bg2: #0ea5e9; --card: #ffffff; --ink: #14213d;
+        --muted: #5b6b82; --line: #dbe4f0; --chip: #eef4ff;
+        --shadow: 0 18px 40px rgba(10, 30, 80, .28);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg1: #0b1030; --bg2: #172554; --card: #1b2447; --ink: #eef2ff;
+          --muted: #a5b4d4; --line: #33406e; --chip: #232f5c;
+          --shadow: 0 18px 40px rgba(0, 0, 0, .5);
+        }
+      }
+      /* overscroll বন্ধ: বোর্ডে টান দিলে pull-to-refresh হয়ে খেলা হারাবে না */
+      html, body { margin: 0; padding: 0; overscroll-behavior: none; }
+      body {
+        font-family: system-ui, "Noto Sans Bengali", sans-serif;
+        color: var(--ink);
+        min-height: 100dvh;
+        background:
+          radial-gradient(circle at 15% 10%, rgba(255,255,255,.22) 0 90px, transparent 91px),
+          radial-gradient(circle at 88% 22%, rgba(255,255,255,.16) 0 70px, transparent 71px),
+          radial-gradient(circle at 80% 92%, rgba(255,255,255,.14) 0 110px, transparent 111px),
+          linear-gradient(160deg, var(--bg1), var(--bg2));
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        touch-action: manipulation;
+      }
+      button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+      button, input { min-height: 2.25rem; }
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 10px 10px 14px; }
+
+      /* ---------- top bar ---------- */
+      .topbar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+      .game-controls { display: none; }
+      body.playing .game-controls { display: block; }
+      .topbar .spacer { flex: 1; }
+      .icon-btn {
+        border: 0; border-radius: 999px; padding: 7px 14px; font-size: .95rem; font-weight: 600;
+        background: rgba(255,255,255,.92); color: #14213d; box-shadow: 0 4px 14px rgba(0,0,0,.18);
+      }
+      .icon-btn:active { transform: scale(.96); }
+      .icon-btn.danger { background: #e53935; color: #fff; }
+      @media (max-width: 430px) { .icon-btn { padding: 6px 10px; font-size: .88rem; } }
+
+      /* ---------- setup ---------- */
+      .setup { max-width: 580px; margin: 0 auto; }
+      .setup h1 {
+        text-align: center; color: #fff; margin: 6px 0 2px; font-size: clamp(1.9rem, 7vw, 2.7rem);
+        line-height: 1.15; text-shadow: 0 3px 0 rgba(0,0,0,.18);
+      }
+      .setup .sub { text-align: center; color: rgba(255,255,255,.92); margin: 0 0 10px; font-size: 1.02rem; }
+      .card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 14px; }
+      .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+      .preset {
+        flex: 1 1 auto; border: 2px solid var(--line); background: var(--chip); color: var(--ink);
+        border-radius: 999px; padding: 8px 10px; font-weight: 700; font-size: .98rem; white-space: nowrap;
+      }
+      .preset.on { border-color: #16a34a; background: #dcfce7; color: #14532d; }
+      @media (prefers-color-scheme: dark) { .preset.on { background: #14532d; color: #dcfce7; } }
+      .slot {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+        padding: 8px 0; border-top: 1px solid var(--line);
+      }
+      .slot:first-of-type { border-top: 0; }
+      .slot.off { opacity: .45; }
+      .pawn-dot {
+        width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto;
+        border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.3), inset 0 -5px 8px rgba(0,0,0,.25), inset 0 4px 6px rgba(255,255,255,.55);
+        display: grid; place-items: center; color: #fff; font-size: 15px;
+      }
+      .slot input {
+        flex: 1 1 120px; min-width: 110px; border: 2px solid var(--line); border-radius: 12px;
+        padding: 8px 12px; font: inherit; font-weight: 600; background: var(--card); color: var(--ink);
+      }
+      .slot input:focus { outline: none; border-color: #2563eb; }
+      .seg { display: flex; background: var(--chip); border-radius: 999px; padding: 3px; margin-left: auto; }
+      .seg button {
+        border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: .9rem;
+        padding: 6px 12px; border-radius: 999px; min-height: 2rem;
+      }
+      .seg button.on { background: #2563eb; color: #fff; box-shadow: 0 3px 8px rgba(37,99,235,.4); }
+      .setup-err { color: #dc2626; font-weight: 700; text-align: center; min-height: 1.4em; margin: 8px 0 0; }
+      .start-btn {
+        width: 100%; border: 0; border-radius: 16px; padding: 13px; margin-top: 8px;
+        font-size: 1.3rem; font-weight: 700; color: #fff;
+        background: linear-gradient(90deg, #16a34a, #22c55e);
+        box-shadow: 0 10px 24px rgba(22,163,74,.45), inset 0 -4px 0 rgba(0,0,0,.18);
+      }
+      .start-btn:active { transform: translateY(2px); }
+      .creator { text-align: center; color: rgba(255,255,255,.85); margin-top: 16px; font-size: .92rem; }
+      /* ---------- গুটি বাজি logo + creator profile ---------- */
+      .logo-hero { display: block; width: min(320px, 78vw); aspect-ratio: 1; object-fit: cover;
+        margin: 2px auto 4px; border-radius: 26px; box-shadow: 0 16px 38px rgba(0,0,0,.42);
+        border: 3px solid rgba(255,255,255,.65); }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .creator-profile {
+        display: flex; align-items: center; gap: 14px; max-width: 420px; margin: 16px auto 2px;
+        background: rgba(255,255,255,.94); color: #14213d; border-radius: 20px; padding: 12px 16px;
+        box-shadow: 0 12px 30px rgba(10,30,80,.3); text-align: left;
+      }
+      .creator-profile img {
+        width: 68px; height: 68px; border-radius: 50%; object-fit: cover; object-position: 50% 18%;
+        border: 3px solid #f5b301; box-shadow: 0 5px 14px rgba(0,0,0,.3); flex: 0 0 auto;
+      }
+      .creator-profile .cp-name { display: block; font-weight: 700; font-size: 1.18rem; line-height: 1.25; }
+      .creator-profile .cp-role { display: block; color: #b45309; font-weight: 700; font-size: .95rem; }
+      .creator-profile .cp-game { display: block; color: #5b6b82; font-size: .88rem; }
+      /* ---------- opening splash: logo + creator photo ---------- */
+      .splash {
+        position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; text-align: center;
+        padding: 20px 18px calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        background:
+          radial-gradient(circle at 50% 28%, rgba(59,130,246,.55), transparent 62%),
+          linear-gradient(165deg, #0a1e5e, #123a9e 55%, #0a2a7a);
+        color: #fff; transition: opacity .45s ease; cursor: pointer;
+      }
+      .splash.hide { opacity: 0; pointer-events: none; }
+      .splash .splash-logo {
+        width: min(340px, 82vw, 52dvh); aspect-ratio: 1; object-fit: cover; border-radius: 30px;
+        border: 3px solid rgba(255,255,255,.7); box-shadow: 0 22px 50px rgba(0,0,0,.55);
+        animation: splashPop .55s ease both;
+      }
+      @keyframes splashPop { from { transform: scale(.86); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+      .splash .splash-profile {
+        display: flex; align-items: center; gap: 14px; margin-top: 20px; text-align: left;
+        background: rgba(255,255,255,.12); border: 1.5px solid rgba(255,255,255,.4);
+        border-radius: 999px; padding: 8px 22px 8px 8px;
+      }
+      .splash .splash-profile img {
+        width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: 50% 18%;
+        border: 3px solid #f5b301; box-shadow: 0 5px 14px rgba(0,0,0,.4);
+      }
+      .splash .sp-name { display: block; font-weight: 700; font-size: 1.22rem; line-height: 1.25; }
+      .splash .sp-role { display: block; color: #fcd34d; font-weight: 700; font-size: .95rem; }
+      .splash .splash-hint { margin-top: 18px; color: rgba(255,255,255,.9); font-weight: 600; animation: hintPulse 1.2s ease-in-out infinite; }
+      @keyframes hintPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) {
+        .splash .splash-logo, .splash .splash-hint { animation: none; }
+        .splash { transition: none; }
+      }
+      .team-info {
+        display: none; background: var(--chip); border: 2px dashed #16a34a; border-radius: 14px;
+        padding: 7px 10px; margin-bottom: 2px; font-weight: 600; line-height: 1.45; font-size: .95rem; text-align: center;
+      }
+      .team-info.show { display: block; }
+      .team-tag { font-size: .78rem; font-weight: 700; color: #fff; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+      .team-tag.tA { background: #e53935; }
+      .team-tag.tB { background: #1e88e5; }
+      .icon-btn { white-space: nowrap; }
+      .setting-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+      .setting-row .lbl { flex: 1; font-weight: 700; font-size: 1.05rem; }
+      .setting-row .sub2 { display: block; font-weight: 500; font-size: .88rem; color: var(--muted); }
+      .toggle {
+        border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 1rem;
+        background: #cbd5e1; color: #334155; min-width: 96px;
+      }
+      .toggle.on { background: #16a34a; color: #fff; box-shadow: 0 4px 12px rgba(22,163,74,.4); }
+
+      /* ---------- game layout ---------- */
+      .game { display: none; }
+      .game.show { display: block; }
+      /* খেলার সময় পেজ স্ক্রল/সোয়াইপ/লং-প্রেসে নড়বে না — ভুল জেসচারে
+         রিলোড হয়ে বা মেনু এসে খেলা থেকে বের করে দেবে না */
+      body.playing { overflow: hidden; }
+      body.playing .wrap {
+        -webkit-user-select: none; user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .board-col, .board, .pod-row { touch-action: none; }
+      /* নিশ্চিতকরণ পপআপের লেখা ও বিপদ-বাটন */
+      .confirm-text { margin: 0 0 14px; font-size: 1.05rem; line-height: 1.55; color: var(--muted); font-weight: 600; }
+      .modal .btn-col button.danger-btn { background: linear-gradient(90deg, #dc2626, #ef4444); }
+      /* size the board to the screen height too, so the whole game fits without scrolling;
+         the board is taller than wide (25:29), so divide the height budget by 1.16 */
+      .board-col {
+        width: min(100%, 600px, max(250px, calc((100dvh - 252px) / 1.16)));
+        margin: 0 auto;
+      }
+      /* four corner player boxes, like classic ludo apps: each player's dice lives in their corner */
+      .pod-row { display: flex; justify-content: space-between; gap: 10px; }
+      .pod-row.top { margin-bottom: 10px; }
+      .pod-row.bottom { margin-top: 10px; }
+      .pod {
+        width: min(47%, 240px); display: flex; align-items: center; gap: 9px;
+        background: var(--card); border: 3px solid var(--c); border-radius: 16px;
+        padding: 7px 9px; position: relative; box-shadow: 0 6px 16px rgba(0,0,0,.2);
+        transition: transform .2s, box-shadow .2s;
+      }
+      .pod.right { flex-direction: row-reverse; text-align: right; }
+      .pod.empty { opacity: .55; border-style: dashed; }
+      .pod.active { transform: scale(1.035); box-shadow: 0 0 0 3px #fff, 0 0 18px 4px var(--c), 0 8px 18px rgba(0,0,0,.3); z-index: 5; }
+      .pod .avatar {
+        width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto;
+        display: grid; place-items: center; color: #fff; font-size: 19px;
+        border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,.3), inset 0 -5px 8px rgba(0,0,0,.25);
+      }
+      .pod .who { flex: 1; min-width: 0; }
+      .pod .nm { display: block; font-weight: 700; font-size: .98rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pod .meta { display: block; font-size: .8rem; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pod .dots { letter-spacing: 2px; color: var(--c); font-size: .78rem; }
+      .pod .turn-badge {
+        position: absolute; top: -11px; left: 12px; background: var(--c); color: #fff;
+        font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; display: none;
+        box-shadow: 0 3px 8px rgba(0,0,0,.3);
+      }
+      .pod.right .turn-badge { left: auto; right: 12px; }
+      .pod.active .turn-badge { display: block; }
+      @media (max-width: 430px) {
+        .pod { gap: 5px; padding: 5px 6px; border-width: 2.5px; }
+        .pod .avatar { width: 28px; height: 28px; font-size: 13px; border-radius: 9px; }
+        .pod .nm { font-size: .88rem; }
+        .pod .meta { font-size: .68rem; }
+        .pod .dots { letter-spacing: 1px; }
+      }
+
+      /* ---------- board ---------- */
+      .board-frame {
+        position: relative;
+        background: linear-gradient(160deg, #27354d, #0f172a 62%);
+        border: 1px solid rgba(245, 197, 66, .45);
+        border-radius: 22px; padding: clamp(4px, 1vw, 8px);
+        box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.22);
+      }
+      /* taller than wide (25:29) — বোর্ড লম্বায় বড়, তাই প্রতিটা ঘরও বড় বড় দেখায়;
+         landscape keeps 25:27 (below) so the cells don't shrink sideways */
+      .board {
+        position: relative; width: 100%; aspect-ratio: 25 / 29; background: #fff;
+        border-radius: 12px; overflow: hidden; container-type: inline-size;
+        box-shadow: inset 0 0 0 2px #94a3b8;
+      }
+      .yard { position: absolute; width: 40%; height: 40%; }
+      .yard .inner {
+        position: absolute; inset: 16.67%; background: #fff; border-radius: 9%;
+        box-shadow: inset 0 0 0 2px rgba(0,0,0,.14);
+      }
+      .yard .base-circle {
+        /* aspect-ratio keeps the home circles round on the taller board */
+        position: absolute; width: 20.5%; aspect-ratio: 1; border-radius: 50%;
+        transform: translate(-50%, -50%);
+        box-shadow: inset 0 0 0 2.5px rgba(0,0,0,.18);
+      }
+      .cell {
+        position: absolute; width: 6.6667%; height: 6.6667%; background: #fff;
+        border: 1px solid #c3cedd; display: grid; place-items: center;
+        font-size: 4.5cqw; line-height: 1; color: #94a3b8; user-select: none;
+      }
+      .cell.start, .cell.home-col { color: #fff; font-size: 3.9cqw; }
+      .center-svg { position: absolute; left: 40%; top: 40%; width: 20%; height: 20%; }
+
+      .token {
+        /* aspect-ratio keeps the pawns round on the taller board */
+        position: absolute; width: 6.25%; aspect-ratio: 1; margin: 0; padding: 0; border: 0;
+        background: transparent; transform: translate(-50%, -50%);
+        transition: left .11s ease, top .11s ease; z-index: 20; min-height: 0;
+      }
+      .token.fly { transition: left .38s ease, top .38s ease; }
+      .token .pawn {
+        position: absolute; inset: 4%; border-radius: 50%;
+        border: 2.5px solid #fff;
+        box-shadow: 0 3px 6px rgba(0,0,0,.4), inset 0 -6px 9px rgba(0,0,0,.28), inset 0 5px 7px rgba(255,255,255,.6);
+        display: grid; place-items: center; color: #fff; font-size: 3.3cqw; line-height: 1;
+        text-shadow: 0 1px 2px rgba(0,0,0,.4);
+      }
+      .token.movable { z-index: 45; cursor: pointer; }
+      .token.movable::before {
+        content: ""; position: absolute; inset: -42%; border-radius: 50%;
+      }
+      .token.movable .pawn {
+        animation: bounce .34s ease-in-out infinite alternate;
+        box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--c), 0 8px 14px rgba(0,0,0,.45),
+          inset 0 -6px 9px rgba(0,0,0,.28), inset 0 5px 7px rgba(255,255,255,.6);
+      }
+      @keyframes bounce { from { transform: translateY(0) scale(1.05); } to { transform: translateY(-22%) scale(1.16); } }
+      /* গুটি প্রতিটা ঘরে লাফ দিয়ে ঘুরে ঘুরে এগোয় — ডাইরেক্ট সরে যায় না */
+      .token.stepping .pawn { animation: stepHop .13s ease-in-out; }
+      @keyframes stepHop {
+        0% { transform: translateY(0) rotate(0deg) scale(1.05); }
+        55% { transform: translateY(-42%) rotate(200deg) scale(1.28); }
+        100% { transform: translateY(0) rotate(360deg) scale(1.05); }
+      }
+      /* ছক্কা 6 পড়ে গুটি ঘর থেকে ঘুরতে ঘুরতে লাফ দিয়ে বের হয় */
+      .token.coming-out .pawn { animation: comeOut .42s ease; }
+      @keyframes comeOut {
+        0% { transform: translateY(0) rotate(0deg) scale(.7); }
+        55% { transform: translateY(-55%) rotate(430deg) scale(1.35); }
+        100% { transform: translateY(0) rotate(720deg) scale(1); }
+      }
+      /* কাটা গুটি ঘুরতে ঘুরতে (মাঝখান ঘুরে) নিজের ঘরে ফিরে যায় */
+      .token.captured .pawn { animation: spinHome .68s ease-in-out; }
+      @keyframes spinHome {
+        0% { transform: rotate(0deg) scale(1.3); }
+        50% { transform: translateY(-35%) rotate(540deg) scale(1.45); }
+        100% { transform: rotate(1080deg) scale(1); }
+      }
+
+      /* the dice tray inside each corner box; only the current player's tray holds the dice */
+      .corner-dice {
+        width: 56px; height: 56px; flex: 0 0 auto; border-radius: 14px; padding: 8px;
+        background: linear-gradient(160deg, #fde8ec, #f6c3cd);
+        border: 3px solid rgba(0,0,0,.12);
+        display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+        box-shadow: inset 0 2px 6px rgba(0,0,0,.18);
+      }
+      .pod.dice-here .corner-dice {
+        background: #fff; border-color: var(--c);
+        box-shadow: 0 6px 14px rgba(0,0,0,.28), inset 0 -5px 9px rgba(0,0,0,.08);
+      }
+      .corner-dice .pip { width: 80%; height: 80%; margin: auto; border-radius: 50%; background: #14213d; visibility: hidden; }
+      .pod.dice-here .corner-dice .pip.on { visibility: visible; }
+      .corner-dice:disabled { cursor: default; opacity: 1; }
+      .corner-dice.can-roll { cursor: pointer; animation: dicePulse .85s ease-in-out infinite; }
+      .corner-dice.can-roll:active { transform: scale(.93); }
+      @keyframes dicePulse {
+        0%, 100% { box-shadow: 0 6px 14px rgba(0,0,0,.28), 0 0 0 0 rgba(255,255,255,.85); }
+        50% { box-shadow: 0 6px 14px rgba(0,0,0,.28), 0 0 0 7px rgba(255,255,255,0); }
+      }
+      /* ছক্কা ডাইরেক্ট পয়েন্ট দেখায় না — ঘুরতে ঘুরতে (টাম্বল করে) থামে */
+      .corner-dice.rolling { animation: diceTumble .54s ease-in-out; }
+      .corner-dice.settled { animation: diceSettle .24s ease; }
+      @keyframes diceTumble {
+        0% { transform: rotate(0deg) translateY(0) scale(1); }
+        18% { transform: rotate(160deg) translateY(-16%) scale(1.14); }
+        38% { transform: rotate(330deg) translateY(4%) scale(.94); }
+        58% { transform: rotate(520deg) translateY(-12%) scale(1.1); }
+        78% { transform: rotate(660deg) translateY(3%) scale(.97); }
+        100% { transform: rotate(720deg) translateY(0) scale(1); }
+      }
+      @keyframes diceSettle {
+        0% { transform: scale(1.22) rotate(-4deg); }
+        55% { transform: scale(.94) rotate(2deg); }
+        100% { transform: scale(1) rotate(0deg); }
+      }
+      @media (max-width: 430px) { .corner-dice { width: 44px; height: 44px; padding: 6px; border-radius: 11px; } }
+
+
+      /* ---------- modals ---------- */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(6, 12, 32, .62); z-index: 100;
+        display: none; place-items: center; padding: 16px;
+        padding-bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      .overlay.show { display: grid; }
+      .modal {
+        background: var(--card); color: var(--ink); border-radius: 22px; max-width: 460px; width: 100%;
+        max-height: 86dvh; overflow: auto; padding: 22px; box-shadow: var(--shadow); position: relative;
+      }
+      .modal h2 { margin: 0 0 10px; font-size: 1.45rem; }
+      .modal ul { margin: 0; padding-left: 1.25em; line-height: 1.75; font-size: 1.02rem; }
+      .modal .close-x {
+        position: absolute; top: 10px; right: 12px; border: 0; background: var(--chip); color: var(--ink);
+        width: 38px; height: 38px; border-radius: 50%; font-size: 1.05rem; font-weight: 700;
+      }
+      .winner-head { text-align: center; }
+      .winner-head .trophy { font-size: 3.4rem; line-height: 1.1; }
+      .winner-head h2 { margin: 2px 0 4px; }
+      .rank-list { list-style: none; margin: 14px 0; padding: 0; }
+      .rank-list li {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+        background: var(--chip); margin-bottom: 8px; font-weight: 700; font-size: 1.05rem;
+      }
+      .rank-list .pos { font-size: 1.15rem; min-width: 2.2em; }
+      .modal .btn-col { display: grid; gap: 9px; margin-top: 6px; }
+      .modal .btn-col button {
+        border: 0; border-radius: 14px; padding: 13px; font-size: 1.1rem; font-weight: 700; color: #fff;
+        background: linear-gradient(90deg, #16a34a, #22c55e);
+      }
+      .modal .btn-col button.ghost { background: var(--chip); color: var(--ink); }
+      .confetti { position: fixed; top: -16px; width: 10px; height: 16px; z-index: 120; border-radius: 2px; pointer-events: none; }
+      @keyframes fall { to { transform: translateY(108dvh) rotate(720deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .token.movable .pawn, .token.stepping .pawn, .token.coming-out .pawn, .token.captured .pawn, .corner-dice.can-roll, .corner-dice.rolling, .corner-dice.settled { animation: none; }
+        .token { transition: none; }
+      }
+
+      /* ============================================================
+         AUTOMATIC FIT — any Android phone, tablet or desktop.
+         --app-w / --app-h hold the real display size (set from JS on
+         load, resize and rotation; dvw/dvh are the no-JS fallback).
+         Everything below scales from those two numbers, so the game
+         always fills the screen it is opened on, portrait or landscape.
+         ============================================================ */
+      :root {
+        --app-w: 100vw; --app-w: 100dvw;
+        --app-h: 100vh; --app-h: 100dvh;
+        --pad: clamp(8px, 1.8vmin, 18px);
+        --dice: clamp(44px, 11.5vw, 68px);
+        --avatar: clamp(28px, 7vw, 46px);
+      }
+      html { -webkit-text-size-adjust: 100%; }
+      body { min-height: var(--app-h); overflow-x: hidden; }
+      .wrap {
+        width: 100%; max-width: 1180px;
+        padding: var(--pad)
+          calc(var(--pad) + env(safe-area-inset-right, 0px))
+          calc(var(--pad) + 4px)
+          calc(var(--pad) + env(safe-area-inset-left, 0px));
+      }
+      .topbar { gap: clamp(4px, 1.2vmin, 10px); margin-bottom: clamp(6px, 1.4vmin, 12px); flex-wrap: wrap; }
+      .icon-btn {
+        padding: clamp(6px, 1.4vmin, 10px) clamp(10px, 2.4vmin, 18px);
+        font-size: clamp(.88rem, 2.3vmin, 1.05rem);
+      }
+
+      /* ----- setup screen scales with the display too ----- */
+      .setup { width: min(100%, clamp(560px, 88vmin, 720px)); max-width: none; }
+      .logo-hero { width: min(380px, 78vw, calc(var(--app-h) * .40)); border-radius: clamp(18px, 4vmin, 30px); }
+      .setup .sub { font-size: clamp(1rem, 2.6vmin, 1.2rem); }
+      .card { padding: clamp(14px, 3vmin, 26px); border-radius: clamp(16px, 3.4vmin, 26px); }
+      .preset {
+        padding: clamp(8px, 1.8vmin, 13px) clamp(10px, 2.4vmin, 18px);
+        font-size: clamp(.95rem, 2.5vmin, 1.12rem);
+      }
+      .pawn-dot { width: clamp(34px, 7vmin, 46px); height: clamp(34px, 7vmin, 46px); font-size: clamp(15px, 3vmin, 20px); }
+      .slot { gap: clamp(8px, 2vmin, 14px); padding: clamp(8px, 1.8vmin, 13px) 0; }
+      .slot input { font-size: max(16px, 1.02rem); padding: clamp(8px, 1.8vmin, 12px) 14px; }
+      .seg button { padding: clamp(6px, 1.4vmin, 10px) clamp(10px, 2.4vmin, 16px); font-size: clamp(.9rem, 2.3vmin, 1rem); }
+      .team-tag { font-size: clamp(.78rem, 2vmin, .9rem); }
+      .start-btn { font-size: clamp(1.2rem, 3.4vmin, 1.5rem); padding: clamp(12px, 2.6vmin, 18px); }
+      .creator-profile { width: min(100%, 480px); max-width: none; padding: clamp(10px, 2.2vmin, 16px) clamp(14px, 3vmin, 22px); }
+      .creator-profile img { width: clamp(60px, 12vmin, 84px); height: clamp(60px, 12vmin, 84px); }
+      .creator-profile .cp-name { font-size: clamp(1.12rem, 3vmin, 1.35rem); }
+      .creator-profile .cp-role { font-size: clamp(.92rem, 2.4vmin, 1.05rem); }
+
+      /* ----- opening splash fits short and tall screens alike ----- */
+      .splash .splash-logo { width: min(430px, 84vw, calc(var(--app-h) * .50)); }
+      .splash .splash-profile img { width: clamp(56px, 11vmin, 80px); height: clamp(56px, 11vmin, 80px); }
+      .splash .sp-name { font-size: clamp(1.12rem, 3.2vmin, 1.4rem); }
+      .splash .sp-role { font-size: clamp(.92rem, 2.5vmin, 1.05rem); }
+      .splash .splash-hint { font-size: clamp(.98rem, 2.6vmin, 1.12rem); }
+
+      /* ----- game screen: exactly one display tall, board centred ----- */
+      body.playing .wrap {
+        height: calc(var(--app-h) - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        max-width: 1680px; display: flex; flex-direction: column;
+        /* tighter padding while playing, so the board (and its cells) get the space */
+        padding: clamp(5px, 1.2vmin, 10px)
+          calc(clamp(5px, 1.4vmin, 12px) + env(safe-area-inset-right, 0px))
+          clamp(5px, 1.2vmin, 10px)
+          calc(clamp(5px, 1.4vmin, 12px) + env(safe-area-inset-left, 0px));
+      }
+      body.playing .topbar { flex: 0 0 auto; }
+      body.playing .game.show {
+        display: flex; flex: 1 1 auto; min-height: 0; width: 100%;
+        align-items: center; justify-content: center;
+      }
+      /* portrait: board is as wide as the screen allows and never taller
+         than the space left after the top bar and the two player rows;
+         it is 25:29 (লম্বায় বড়), so the height budget is / 1.16 */
+      .board-col {
+        width: min(100%, max(230px, min(980px, calc((var(--app-h) - clamp(180px, 36vmin, 310px)) / 1.16))));
+      }
+      .pod-row.top { margin-bottom: clamp(4px, 1.2vmin, 10px); }
+      .pod-row.bottom { margin-top: clamp(4px, 1.2vmin, 10px); }
+      .pod {
+        width: min(47%, 320px);
+        gap: clamp(5px, 1.4vmin, 12px);
+        padding: clamp(5px, 1.2vmin, 10px) clamp(6px, 1.5vmin, 12px);
+        border-radius: clamp(12px, 2.4vmin, 20px);
+      }
+      .pod .avatar {
+        width: var(--avatar); height: var(--avatar);
+        font-size: calc(var(--avatar) * .45); border-radius: 28%;
+      }
+      .pod .nm { font-size: clamp(.88rem, 2.3vmin, 1.18rem); }
+      .pod .meta { font-size: clamp(.68rem, 1.8vmin, .92rem); }
+      .pod .turn-badge { font-size: clamp(.72rem, 1.9vmin, .85rem); }
+      .corner-dice {
+        width: var(--dice); height: var(--dice);
+        padding: calc(var(--dice) * .14); border-radius: 24%;
+      }
+      .board-frame { border-radius: clamp(14px, 3vmin, 26px); }
+
+      /* ----- popups fit the display too ----- */
+      .overlay { padding: clamp(10px, 3vmin, 24px); }
+      .modal {
+        width: min(560px, calc(var(--app-w) - 28px)); max-width: none;
+        max-height: calc(var(--app-h) - 28px);
+        padding: clamp(18px, 4vmin, 30px);
+      }
+      .modal h2 { font-size: clamp(1.3rem, 3.6vmin, 1.6rem); }
+      .modal ul { font-size: clamp(1rem, 2.6vmin, 1.12rem); }
+
+      /* ----- landscape (phone or tablet turned sideways, desktop):
+         player boxes move to the four corners beside the board, like
+         Ludo King, so the board can use the full height ----- */
+      @media (orientation: landscape) {
+        :root {
+          --dice: clamp(42px, 11vmin, 64px);
+          --avatar: clamp(26px, 7vmin, 44px);
+        }
+        .board-col {
+          width: 100%; height: 100%; max-height: 100%;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+          grid-template-rows: 1fr 1fr;
+          column-gap: clamp(8px, 2vmin, 22px);
+          row-gap: clamp(8px, 2vmin, 18px);
+          align-items: center;
+        }
+        .pod-row { display: contents; }
+        /* sideways the extra length would shrink the cells, so keep 25:27 here */
+        .board { aspect-ratio: 25 / 27; }
+        .board-frame {
+          grid-column: 2; grid-row: 1 / 3; justify-self: center;
+          /* 25:27 board: width is the height budget / 1.08 so it still fits */
+          width: max(220px, min(980px,
+            calc((var(--app-h) - clamp(64px, 13vmin, 96px)) / 1.08),
+            calc(var(--app-w) - clamp(330px, 44vw, 580px))));
+        }
+        .pod { width: min(100%, 320px); }
+        #topPods .pod:first-child    { grid-column: 1; grid-row: 1; justify-self: end;   align-self: start; }
+        #topPods .pod:last-child     { grid-column: 3; grid-row: 1; justify-self: start; align-self: start; }
+        #bottomPods .pod:first-child { grid-column: 1; grid-row: 2; justify-self: end;   align-self: end; }
+        #bottomPods .pod:last-child  { grid-column: 3; grid-row: 2; justify-self: start; align-self: end; }
+      }
+      /* narrower landscape screens: keep the player boxes readable */
+      @media (orientation: landscape) and (max-width: 1100px) {
+        :root {
+          --dice: clamp(42px, 9vmin, 56px);
+          --avatar: clamp(26px, 5.5vmin, 38px);
+        }
+      }
+      @media (orientation: landscape) and (max-width: 720px) {
+        .pod .avatar { display: none; }
+        .pod .meta .dots { display: none; }
+      }
+      /* wide landscape setup: logo + creator beside the player card */
+      @media (orientation: landscape) and (min-width: 760px) and (min-height: 520px) {
+        .setup {
+          width: min(100%, 1040px);
+          display: grid; align-items: start;
+          grid-template-columns: minmax(230px, 340px) minmax(0, 1fr);
+          column-gap: clamp(18px, 4vmin, 40px);
+        }
+        .logo-hero { grid-column: 1; grid-row: 1; width: min(340px, 100%, calc(var(--app-h) * .44)); }
+        .setup .sub { grid-column: 1; grid-row: 2; }
+        .creator-profile { grid-column: 1; grid-row: 3; margin-top: 4px; }
+        .setup .card { grid-column: 2; grid-row: 1 / 4; }
+      }
+      /* short landscape splash: everything still on one screen */
+      @media (orientation: landscape) and (max-height: 500px) {
+        .splash .splash-logo { width: min(430px, 60vw, calc(var(--app-h) * .46)); }
+        .splash .splash-profile { margin-top: 12px; padding: 6px 18px 6px 6px; }
+        .splash .splash-profile img { width: 48px; height: 48px; }
+        .splash .splash-hint { margin-top: 10px; }
+      }
+      /* small phones: compact controls, nothing spills sideways */
+      @media (max-width: 380px) {
+        .icon-btn { padding: 6px 8px; font-size: .82rem; }
+        .pod .nm { font-size: .84rem; }
+        .preset { font-size: .9rem; padding: 7px 8px; }
+        .slot input { min-width: 90px; }
+        .seg button { padding: 6px 8px; font-size: .85rem; }
+      }
+      @media (orientation: portrait) and (max-height: 560px) {
+        .logo-hero { width: min(300px, 66vw, calc(var(--app-h) * .32)); }
+        .icon-btn { padding: 5px 9px; font-size: .85rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ============ OPENING SPLASH: গুটি বাজি logo + creator profile ============ -->
+    <div class="splash" id="splash" role="button" aria-label="গুটি বাজি — খেলা শুরু করতে চাপ দাও">
+      <div>
+        <img class="splash-logo" src="assets/guti-baji-logo.jpg" alt="গুটি বাজি লোগো" />
+        <div class="splash-profile">
+          <img src="assets/creator-monsur.jpg" alt="Monsur Alam Samim" />
+          <span>
+            <span class="sp-name">Monsur Alam Samim</span>
+            <span class="sp-role">App Creator</span>
+          </span>
+        </div>
+        <p class="splash-hint">খেলা শুরু করতে চাপ দাও ▶</p>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="topbar">
+        <button class="icon-btn" id="soundBtn" type="button">🔊 শব্দ</button>
+        <div class="spacer"></div>
+        <button class="icon-btn game-controls" id="restartBtn" type="button">↺ আবার</button>
+        <button class="icon-btn game-controls" id="playersBtn" type="button" aria-label="খেলোয়াড় বদলাও">👥</button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="সেটিংস">⚙️</button>
+        <button class="icon-btn" id="rulesBtn" type="button">📖 নিয়ম</button>
+      </div>
+
+      <!-- ============ SETUP ============ -->
+      <section class="setup" id="setupView">
+        <h1 class="sr-only">গুটি বাজি</h1>
+        <img class="logo-hero" src="assets/guti-baji-logo.jpg" alt="গুটি বাজি লোগো" />
+        <p class="sub">বন্ধুদের সাথে লুডু — একই ফোনে পালা করে খেলো, ইন্টারনেট লাগবে না</p>
+        <div class="card">
+          <div class="presets" id="presets">
+            <button type="button" class="preset" data-preset="cpu">👤 সিঙ্গেল</button>
+            <button type="button" class="preset" data-preset="2f">👥 ডাবল</button>
+            <button type="button" class="preset" data-preset="team">🤝 টিম 2v2</button>
+            <button type="button" class="preset" data-preset="3f">3 বন্ধু</button>
+            <button type="button" class="preset on" data-preset="4f">4 বন্ধু</button>
+          </div>
+          <div class="team-info" id="teamInfo">🤝 <b>টিম A:</b> লাল + হলুদ &nbsp;·&nbsp; <b>টিম B:</b> সবুজ + নীল<br>
+          সঙ্গীর গুটি কাটা যাবে না। দুই সঙ্গীর সব গুটি ঘরে পৌঁছালে টিম জিতবে।</div>
+          <div id="slots"></div>
+          <p class="setup-err" id="setupErr"></p>
+          <button type="button" class="start-btn" id="startBtn">▶ খেলা শুরু করো</button>
+        </div>
+        <div class="creator-profile">
+          <img src="assets/creator-monsur.jpg" alt="Monsur Alam Samim" />
+          <span>
+            <span class="cp-name">Monsur Alam Samim</span>
+            <span class="cp-role">App Creator</span>
+            <span class="cp-game">গুটি বাজি</span>
+          </span>
+        </div>
+      </section>
+
+      <!-- ============ GAME ============ -->
+      <section class="game" id="gameView">
+        <div class="board-col">
+          <div class="pod-row top" id="topPods"></div>
+          <div class="board-frame">
+            <div class="board" id="board"></div>
+          </div>
+          <div class="pod-row bottom" id="bottomPods"></div>
+        </div>
+      </section>
+      <!-- গুটি বাজি ভয়েস: ছক্কার সংখ্যা (1=শুধু কানা, 2-5, 6=ছক্কা), গুটি কাটা,
+           স্টারের ঘরে থামা (সাহস থাকলে কেটে দেখা), প্রথম জয় (ভরে দিয়েছি),
+           দ্বিতীয় জয় (একদম কোপাইছি), টিম জয় (কালকে আবার আসিস, ভরে দেব) -->
+      <audio id="voice1" src="assets/guti-baji-voice-1-kana.mp3" preload="none"></audio>
+      <audio id="voice2" src="assets/guti-baji-voice-2.mp3" preload="none"></audio>
+      <audio id="voice3" src="assets/guti-baji-voice-3.mp3" preload="none"></audio>
+      <audio id="voice4" src="assets/guti-baji-voice-4.mp3" preload="none"></audio>
+      <audio id="voice5" src="assets/guti-baji-voice-5.mp3" preload="none"></audio>
+      <audio id="voice6" src="assets/guti-baji-voice-6.mp3" preload="none"></audio>
+      <audio id="voiceCapture" src="assets/guti-baji-voice-capture.mp3" preload="none"></audio>
+      <audio id="voiceStar" src="assets/guti-baji-voice-star.mp3" preload="none"></audio>
+      <audio id="voiceWin" src="assets/guti-baji-voice-win.mp3" preload="none"></audio>
+      <audio id="voiceWin2" src="assets/guti-baji-voice-win2.mp3" preload="none"></audio>
+      <audio id="voiceTeamWin" src="assets/guti-baji-voice-team-win.mp3" preload="none"></audio>
+    </div>
+
+    <!-- ============ RULES ============ -->
+    <div class="overlay" id="rulesOverlay">
+      <div class="modal" role="dialog" aria-label="খেলার নিয়ম">
+        <button class="close-x" id="rulesClose" type="button" aria-label="বন্ধ করো">✕</button>
+        <h2>📖 খেলার নিয়ম</h2>
+        <ul>
+          <li>যার পালা, ছক্কা তার <b>নিজের কোণের বাক্সে</b> আসবে — ওই ছক্কায় চাপ দিলেই ছক্কা পড়বে।</li>
+          <li><b>6</b> পড়লে গুটি ঘর থেকে বের হয়। 6 না পড়লে গুটি বের হবে না।</li>
+          <li><b>6</b> পড়লে, প্রতিপক্ষের গুটি <b>কাটলে</b>, আর গুটি <b>ঘরে পৌঁছালে</b> আবার ছক্কা ফেলার সুযোগ পাবে।</li>
+          <li>পরপর <b>তিনবার 6</b> পড়লে সেই পালা বাতিল হবে।</li>
+          <li>প্রতিপক্ষের গুটির ওপর উঠলে সেই গুটি কেটে আবার ঘরে ফিরে যাবে।</li>
+          <li><b>★ তারা চিহ্ন</b> দেওয়া ঘর নিরাপদ — ওখানে কেউ কাটতে পারবে না। রঙিন শুরুর ঘরও নিরাপদ।</li>
+          <li>একই রঙের <b>2টি গুটি এক ঘরে</b> থাকলে সেটা ব্লক — প্রতিপক্ষ সেখানে উঠতে পারবে না।</li>
+          <li>মাঝখানের ঘরে পৌঁছাতে <b>ঠিকঠাক সংখ্যা</b> লাগবে, বেশি পড়লে ওই গুটি চলবে না।</li>
+          <li>যার <b>4টি গুটিই</b> আগে ঘরে পৌঁছাবে, সে জিতবে। বাকিরা 2য়, 3য় হওয়ার জন্য খেলা চালিয়ে যাবে।</li>
+          <li><b>সিঙ্গেল</b> মোডে একা কম্পিউটারের বিপক্ষে, <b>ডাবল</b> মোডে 2 জন, আর <b>টিম 2v2</b> মোডে দুজনে এক টিম হয়ে খেলবে (লাল+হলুদ বনাম সবুজ+নীল)।</li>
+          <li>টিম মোডে <b>সঙ্গীর গুটি কাটা যাবে না</b> — একই ঘরে পাশাপাশি থাকতে পারবে। একজনের সব গুটি ঘরে পৌঁছালে সে নিজের পালায় <b>সঙ্গীর গুটি চালাবে</b>। দুই সঙ্গীর সব গুটি ঘরে পৌঁছালেই টিম জিতবে।</li>
+          <li>ছক্কায় <b>1</b> পড়লে শুধু “কানা!”, <b>2–5</b> পড়লে সেই সংখ্যাটা, আর <b>6</b> পড়লে “ছক্কা!” বলে চিৎকার হবে। <b>গুটি কাটলে</b> শুনবে “আমার আবেগ কাজ করেছে, বিবেক কাজ করেনি!”, <b>★ স্টারের ঘরে</b> গুটি থামলে শুনবে “সাহস থাকলে কেটে দেখা!” <b>প্রথমজন জিতলে</b> “ভরে দিয়েছি!”, <b>দ্বিতীয়জন জিতলে</b> “একদম কোপাইছি!”, আর <b>টিম মোডে জয়ী টিম</b> বলবে “কালকে আবার আসিস, ভরে দেব!” — ⚙️ সেটিংস থেকে সাউন্ড ON/OFF করা যাবে।</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ============ SETTINGS ============ -->
+    <div class="overlay" id="settingsOverlay">
+      <div class="modal" role="dialog" aria-label="সেটিংস">
+        <button class="close-x" id="settingsClose" type="button" aria-label="বন্ধ করো">✕</button>
+        <h2>⚙️ সেটিংস</h2>
+        <div class="setting-row">
+          <span class="lbl">🔊 সাউন্ড<span class="sub2">গুটি বাজির নতুন বাংলা ভয়েস আর খেলার শব্দ</span></span>
+          <button type="button" class="toggle on" id="soundToggle">ON</button>
+        </div>
+        <div class="setting-row">
+          <span class="lbl">🎤 ভয়েস টেস্ট<span class="sub2">কানা, দুই, তিন, চার, পাঁচ, ছক্কা, সাহস থাকলে কেটে দেখা — পরপর শুনে যাচাই করো</span></span>
+          <button type="button" class="toggle on" id="voiceTestBtn">▶ শোনো</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ WINNER ============ -->
+    <div class="overlay" id="winOverlay">
+      <div class="modal" role="dialog" aria-label="খেলার ফলাফল">
+        <div class="winner-head">
+          <div class="trophy">🏆</div>
+          <h2 id="winTitle"></h2>
+          <div id="winSub"></div>
+        </div>
+        <ol class="rank-list" id="rankList"></ol>
+        <div class="btn-col">
+          <button type="button" id="againBtn">↺ আবার খেলো</button>
+          <button type="button" class="ghost" id="changeBtn">👥 খেলোয়াড় বদলাও</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ CONFIRM (ভুল ট্যাপে খেলা থেকে বের হওয়া আটকাতে) ============ -->
+    <div class="overlay" id="confirmOverlay">
+      <div class="modal" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+        <h2 id="confirmTitle"></h2>
+        <p class="confirm-text" id="confirmText"></p>
+        <div class="btn-col">
+          <button type="button" id="confirmNo">না, খেলা চালাও</button>
+          <button type="button" class="danger-btn" id="confirmYes"></button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* automatic fit: publish the real display size as --app-w / --app-h so
+         the CSS can size the board, boxes and dice to this exact phone or
+         tablet — and re-size instantly on rotation or window resize */
+      (function () {
+        var root = document.documentElement;
+        function fitScreen() {
+          var w = window.innerWidth || root.clientWidth;
+          var h = window.innerHeight || root.clientHeight;
+          if (w > 0) root.style.setProperty("--app-w", w + "px");
+          if (h > 0) root.style.setProperty("--app-h", h + "px");
+        }
+        fitScreen();
+        window.addEventListener("resize", fitScreen, { passive: true });
+        window.addEventListener("orientationchange", function () {
+          fitScreen();
+          setTimeout(fitScreen, 120); /* some Android browsers report the old size first */
+          setTimeout(fitScreen, 400);
+        }, { passive: true });
+        window.addEventListener("load", fitScreen);
+      })();
+      /* ================= board geometry ================= */
+      var COLORS = [
+        { id: "red",    name: "লাল",  main: "#e53935", dark: "#b71c1c", light: "#ef9a9a", start: 0,
+          yard: [0, 0], home: [[7,1],[7,2],[7,3],[7,4],[7,5]], center: [7.5, 6.8] },
+        { id: "green",  name: "সবুজ", main: "#43a047", dark: "#2e7d32", light: "#a5d6a7", start: 13,
+          yard: [0, 9], home: [[1,7],[2,7],[3,7],[4,7],[5,7]], center: [6.8, 7.5] },
+        { id: "yellow", name: "হলুদ", main: "#f9a825", dark: "#f57f17", light: "#ffe082", start: 26,
+          yard: [9, 9], home: [[7,13],[7,12],[7,11],[7,10],[7,9]], center: [7.5, 8.2] },
+        { id: "blue",   name: "নীল",  main: "#1e88e5", dark: "#1565c0", light: "#90caf9", start: 39,
+          yard: [9, 0], home: [[13,7],[12,7],[11,7],[10,7],[9,7]], center: [8.2, 7.5] }
+      ];
+      var TRACK = (function () {
+        var t = [], i;
+        for (i = 1; i <= 5; i++) t.push([6, i]);
+        for (i = 5; i >= 0; i--) t.push([i, 6]);
+        t.push([0, 7]);
+        for (i = 0; i <= 5; i++) t.push([i, 8]);
+        for (i = 9; i <= 14; i++) t.push([6, i]);
+        t.push([7, 14]);
+        for (i = 14; i >= 9; i--) t.push([8, i]);
+        for (i = 9; i <= 14; i++) t.push([i, 8]);
+        t.push([14, 7]);
+        for (i = 14; i >= 9; i--) t.push([i, 6]);
+        for (i = 5; i >= 0; i--) t.push([8, i]);
+        t.push([7, 0]);
+        t.push([6, 0]);
+        return t; // 52 cells
+      })();
+      var SAFE = { 0: 1, 8: 1, 13: 1, 21: 1, 26: 1, 34: 1, 39: 1, 47: 1 };
+      var BASE_SPOTS = [[2, 2], [2, 4], [4, 2], [4, 4]]; // [row, col] centers inside a yard
+      var ORDINAL = ["1ম", "2য়", "3য়", "4র্থ"];
+
+      function $(id) { return document.getElementById(id); }
+      /* opening splash: গুটি বাজি logo + creator photo; tap or wait to enter */
+      (function () {
+        var splash = $("splash"), done = false;
+        function dismiss() {
+          if (done) return;
+          done = true;
+          splash.classList.add("hide");
+          setTimeout(function () { splash.style.display = "none"; }, 500);
+        }
+        splash.addEventListener("click", dismiss);
+        setTimeout(dismiss, 2800);
+      })();
+      function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      /* ================= sound =================
+         ভয়েস <audio> দিয়ে ট্যাপের অনেক পরে (ছক্কা থামলে) চালালে ফোনের অ্যাপের
+         ভেতরের ব্রাউজার autoplay আটকে দেয় — তাই প্রথম ট্যাপেই AudioContext
+         আনলক করে সব ভয়েস decode করে রাখা হয়, তারপর WebAudio দিয়ে বাজে।
+         decode না হলে <audio> fallback (সেটাও প্রথম ট্যাপে prime করা থাকে)। */
+      var soundOn = true, audioCtx = null, voiceGain = null;
+      var voiceBuffers = {}, voicesLoading = false, voicesPrimed = false, currentVoice = null;
+      var VOICE_IDS = ["voice1", "voice2", "voice3", "voice4", "voice5", "voice6",
+        "voiceCapture", "voiceStar", "voiceWin", "voiceWin2", "voiceTeamWin"];
+      function ensureAudio() {
+        if (!audioCtx) {
+          try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            voiceGain = audioCtx.createGain();
+            voiceGain.gain.value = 1.9; // চিৎকার জোরে শোনা যাক
+            var comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -18; comp.ratio.value = 8;
+            voiceGain.connect(comp); comp.connect(audioCtx.destination);
+          } catch (e) { audioCtx = null; }
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      }
+      function loadVoices() {
+        if (voicesLoading || !ensureAudio() || !window.fetch) return;
+        voicesLoading = true;
+        VOICE_IDS.forEach(function (id) {
+          var a = $(id);
+          if (!a) return;
+          fetch(a.getAttribute("src"))
+            .then(function (r) { return r.arrayBuffer(); })
+            .then(function (buf) {
+              audioCtx.decodeAudioData(buf, function (decoded) { voiceBuffers[id] = decoded; }, function () {});
+            })
+            .catch(function () { /* <audio> fallback থাকবে */ });
+        });
+      }
+      function primeVoiceElements() {
+        if (voicesPrimed) return;
+        voicesPrimed = true;
+        /* একসাথে 11টা অডিও চালু না করে একটু পরপর — কম মেমোরির ফোনে
+           প্রথম ট্যাপেই চাপ পড়ে পেজ রিলোড/ক্র্যাশ হওয়া আটকাতে */
+        VOICE_IDS.forEach(function (id, i) {
+          setTimeout(function () {
+            var a = $(id);
+            if (!a) return;
+            try {
+              a.muted = true;
+              var pr = a.play();
+              if (pr && pr.then) pr.then(function () {
+                a.pause(); try { a.currentTime = 0; } catch (e) {} a.muted = false;
+              }).catch(function () { a.muted = false; });
+              else { a.pause(); a.muted = false; }
+            } catch (e) { a.muted = false; }
+          }, i * 90);
+        });
+      }
+      function unlockAudio() { ensureAudio(); loadVoices(); primeVoiceElements(); }
+      /* যেকোনো ট্যাপেই অডিও আনলক (splash / শুরু / ছক্কা) */
+      document.addEventListener("pointerdown", unlockAudio, { passive: true });
+      document.addEventListener("touchend", unlockAudio, { passive: true });
+      document.addEventListener("click", unlockAudio);
+      function beep(freq, dur, type, delay, vol) {
+        if (!soundOn) return;
+        try {
+          if (!ensureAudio()) return;
+          var t = audioCtx.currentTime + (delay || 0);
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = type || "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(vol || 0.12, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        } catch (e) { /* no audio */ }
+      }
+      var sfx = {
+        dice: function () { for (var i = 0; i < 5; i++) beep(300 + Math.random() * 500, 0.05, "square", i * 0.09, 0.05); },
+        step: function () { beep(620, 0.05, "triangle", 0, 0.07); },
+        out: function () { beep(523, 0.12, "triangle"); beep(784, 0.16, "triangle", 0.1); },
+        capture: function () { beep(880, 0.14, "sawtooth", 0, 0.08); beep(587, 0.16, "sawtooth", 0.12, 0.08); beep(392, 0.24, "sawtooth", 0.24, 0.08); },
+        home: function () { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.18, "triangle", i * 0.11, 0.1); }); },
+        win: function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { beep(f, 0.24, "triangle", i * 0.16, 0.11); }); },
+        bad: function () { beep(220, 0.22, "square", 0, 0.06); }
+      };
+      function stopVoice() {
+        if (currentVoice) {
+          try { currentVoice.onended = null; currentVoice.stop(); } catch (e) {}
+          currentVoice = null;
+        }
+        Array.prototype.forEach.call(document.querySelectorAll("audio"), function (o) { o.pause(); });
+      }
+      function playVoice(id, isRetry) {
+        if (!soundOn) return;
+        ensureAudio();
+        loadVoices();
+        stopVoice(); // একবারে একটাই ভয়েস
+        var buf = voiceBuffers[id];
+        if (buf && audioCtx && voiceGain) {
+          try {
+            var src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(voiceGain);
+            currentVoice = src;
+            src.onended = function () { if (currentVoice === src) currentVoice = null; };
+            src.start(0);
+            return;
+          } catch (e) { /* নিচে <audio> fallback */ }
+        }
+        var a = $(id);
+        if (!a) return;
+        try {
+          a.muted = false; a.volume = 1;
+          a.pause(); a.currentTime = 0;
+          var pr = a.play();
+          if (pr && pr.catch) pr.catch(function () {
+            /* autoplay আটকালে decode হওয়া buffer দিয়ে একবার আবার চেষ্টা */
+            if (!isRetry) setTimeout(function () { if (voiceBuffers[id]) playVoice(id, true); }, 400);
+          });
+        } catch (e) { /* no audio */ }
+      }
+      function setSound(on) {
+        soundOn = on;
+        $("soundBtn").textContent = soundOn ? "🔊 শব্দ" : "🔇 শব্দ";
+        var t = $("soundToggle");
+        t.textContent = soundOn ? "ON" : "OFF";
+        t.classList.toggle("on", soundOn);
+        if (!soundOn) stopVoice();
+        if (soundOn) { unlockAudio(); sfx.out(); }
+      }
+      $("soundBtn").addEventListener("click", function () { setSound(!soundOn); });
+      $("soundToggle").addEventListener("click", function () { setSound(!soundOn); });
+      $("voiceTestBtn").addEventListener("click", function () {
+        unlockAudio();
+        if (!soundOn) setSound(true);
+        ["voice1", "voice2", "voice3", "voice4", "voice5", "voice6", "voiceStar"].forEach(function (id, i) {
+          setTimeout(function () { playVoice(id); }, i * 900);
+        });
+      });
+
+      /* ================= setup ================= */
+      var mode = "normal"; // normal | team (2v2)
+      var slots = COLORS.map(function (c, i) {
+        return { color: i, name: "খেলোয়াড় " + (i + 1), type: "friend" }; // friend | cpu | off
+      });
+      function renderSlots() {
+        $("slots").innerHTML = slots.map(function (s, i) {
+          var c = COLORS[s.color];
+          function seg(type, label) {
+            return '<button type="button" data-slot="' + i + '" data-type="' + type + '"' +
+              (s.type === type ? ' class="on"' : "") + ">" + label + "</button>";
+          }
+          var teamTag = mode === "team"
+            ? '<span class="team-tag ' + (i % 2 === 0 ? "tA" : "tB") + '">টিম ' + (i % 2 === 0 ? "A" : "B") + "</span>" : "";
+          return '<div class="slot' + (s.type === "off" ? " off" : "") + '">' +
+            '<span class="pawn-dot" style="background:radial-gradient(circle at 35% 30%,' + c.light + "," + c.main + " 60%," + c.dark + ')">★</span>' + teamTag +
+            '<input type="text" maxlength="14" value="' + esc(s.name) + '" data-name="' + i + '" aria-label="' + c.name + ' খেলোয়াড়ের নাম" />' +
+            '<span class="seg">' + seg("friend", "বন্ধু") + seg("cpu", "🤖 CPU") + seg("off", "বন্ধ") + "</span></div>";
+        }).join("");
+        Array.prototype.forEach.call(document.querySelectorAll("[data-type]"), function (b) {
+          b.addEventListener("click", function () {
+            slots[+b.getAttribute("data-slot")].type = b.getAttribute("data-type");
+            if (mode !== "team") clearPresets(); // tweaking friend/CPU keeps team mode
+            renderSlots();
+          });
+        });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-name]"), function (inp) {
+          inp.addEventListener("input", function () { slots[+inp.getAttribute("data-name")].name = inp.value; });
+        });
+      }
+      function clearPresets() {
+        Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) { b.classList.remove("on"); });
+      }
+      var PRESETS = {
+        "2f": ["friend", "off", "friend", "off"],
+        "3f": ["friend", "friend", "friend", "off"],
+        "4f": ["friend", "friend", "friend", "friend"],
+        "cpu": ["friend", "cpu", "cpu", "cpu"],
+        "team": ["friend", "friend", "friend", "friend"]
+      };
+      Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (b) {
+        b.addEventListener("click", function () {
+          clearPresets(); b.classList.add("on");
+          mode = b.getAttribute("data-preset") === "team" ? "team" : "normal";
+          $("teamInfo").classList.toggle("show", mode === "team");
+          PRESETS[b.getAttribute("data-preset")].forEach(function (t, i) { slots[i].type = t; });
+          $("setupErr").textContent = "";
+          renderSlots();
+        });
+      });
+      renderSlots();
+
+      /* ================= board DOM ================= */
+      var boardEl = $("board"), tokenEls = {}; // "playerIdx-tokenIdx" -> element
+      function buildBoard() {
+        var html = "";
+        COLORS.forEach(function (c) {
+          html += '<div class="yard" style="left:' + (c.yard[1] / 15 * 100) + "%;top:" + (c.yard[0] / 15 * 100) +
+            "%;background:" + c.main + '"><div class="inner"></div>' +
+            BASE_SPOTS.map(function (s) {
+              return '<span class="base-circle" style="left:' + (s[1] / 6 * 100) + "%;top:" + (s[0] / 6 * 100) +
+                "%;background:" + c.light + '"></span>';
+            }).join("") + "</div>";
+        });
+        TRACK.forEach(function (cell, idx) {
+          var startColor = null;
+          COLORS.forEach(function (c) { if (c.start === idx) startColor = c; });
+          var cls = "cell", style = "left:" + (cell[1] / 15 * 100) + "%;top:" + (cell[0] / 15 * 100) + "%", inner = "";
+          if (startColor) { cls += " start"; style += ";background:" + startColor.main; inner = "★"; }
+          else if (SAFE[idx]) inner = "★";
+          html += '<div class="' + cls + '" style="' + style + '">' + inner + "</div>";
+        });
+        COLORS.forEach(function (c) {
+          c.home.forEach(function (cell) {
+            html += '<div class="cell home-col" style="left:' + (cell[1] / 15 * 100) + "%;top:" + (cell[0] / 15 * 100) +
+              "%;background:" + c.main + '"></div>';
+          });
+        });
+        html += '<svg class="center-svg" viewBox="0 0 3 3" preserveAspectRatio="none" aria-hidden="true">' +
+          '<polygon points="0,0 1.5,1.5 0,3" fill="' + COLORS[0].main + '" stroke="#fff" stroke-width="0.05"/>' +
+          '<polygon points="0,0 3,0 1.5,1.5" fill="' + COLORS[1].main + '" stroke="#fff" stroke-width="0.05"/>' +
+          '<polygon points="3,0 3,3 1.5,1.5" fill="' + COLORS[2].main + '" stroke="#fff" stroke-width="0.05"/>' +
+          '<polygon points="0,3 3,3 1.5,1.5" fill="' + COLORS[3].main + '" stroke="#fff" stroke-width="0.05"/></svg>';
+        boardEl.innerHTML = html;
+        tokenEls = {};
+      }
+
+      /* ================= game state ================= */
+      var G = null;      // current game
+      var gameSeq = 0;   // invalidates pending async work on restart
+
+      function startGame() {
+        var active = slots.filter(function (s) { return s.type !== "off"; });
+        if (active.length < 2) {
+          $("setupErr").textContent = "কমপক্ষে 2 জন খেলোয়াড় লাগবে!";
+          sfx.bad();
+          return;
+        }
+        if (mode === "team" && active.length !== 4) {
+          $("setupErr").textContent = "টিম 2v2 মোডে 4 জনই লাগবে — কাউকে বন্ধ রাখা যাবে না!";
+          sfx.bad();
+          return;
+        }
+        gameSeq++;
+        var players = active.map(function (s) {
+          var c = COLORS[s.color];
+          var nm = (s.name || "").trim();
+          if (s.type === "cpu" && (!nm || /^খেলোয়াড় \d+$/.test(nm))) nm = "কম্পিউটার (" + c.name + ")";
+          if (!nm) nm = c.name;
+          return { color: s.color, name: nm, type: s.type, tokens: [-1, -1, -1, -1], rank: 0,
+                   team: mode === "team" ? (s.color % 2 === 0 ? 0 : 1) : -1 };
+        });
+        G = {
+          players: players, current: 0, dice: 6, phase: "roll", mode: mode, mover: 0, winningTeam: -1,
+          movable: [], consecSix: 0, rankings: [], over: false, lastRoller: -1
+        };
+        $("setupView").style.display = "none";
+        document.body.classList.add("playing");
+        $("gameView").classList.add("show");
+        $("winOverlay").classList.remove("show");
+        buildBoard();
+        players.forEach(function (p, pi) {
+          var c = COLORS[p.color];
+          p.tokens.forEach(function (_, ti) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "token";
+            b.style.setProperty("--c", c.main);
+            b.setAttribute("aria-label", p.name + " গুটি " + (ti + 1));
+            b.innerHTML = '<span class="pawn" style="background:radial-gradient(circle at 35% 30%,' +
+              c.light + "," + c.main + " 40%," + c.dark + ')">★</span>';
+            b.addEventListener("click", function () { onTokenTap(pi, ti); });
+            boardEl.appendChild(b);
+            tokenEls[pi + "-" + ti] = b;
+          });
+        });
+        setDice(6);
+        render();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        scheduleBot(gameSeq);
+      }
+
+      function cur() { return G.players[G.current]; }
+      function isOpponent(pi, oi) {
+        if (pi === oi) return false;
+        return G.mode !== "team" || G.players[pi].team !== G.players[oi].team;
+      }
+      function partnerOf(pi) {
+        var found = -1;
+        G.players.forEach(function (p, i) { if (i !== pi && p.team === G.players[pi].team) found = i; });
+        return found;
+      }
+      function allHome(p) { return p.tokens.every(function (t) { return t === 56; }); }
+      /* in team mode a finished player rolls for their partner */
+      function effectiveMover(pi) {
+        if (G.mode === "team" && allHome(G.players[pi])) {
+          var mate = partnerOf(pi);
+          if (mate >= 0 && !allHome(G.players[mate])) return mate;
+        }
+        return pi;
+      }
+      function globalOf(p, progress) { return (COLORS[p.color].start + progress) % 52; }
+
+      function tokenXY(p, ti) {
+        var prog = p.tokens[ti], c = COLORS[p.color];
+        if (prog === -1) {
+          var s = BASE_SPOTS[ti];
+          return { x: c.yard[1] + s[1], y: c.yard[0] + s[0] };
+        }
+        if (prog <= 50) {
+          var cell = TRACK[globalOf(p, prog)];
+          return { x: cell[1] + 0.5, y: cell[0] + 0.5 };
+        }
+        if (prog <= 55) {
+          var h = c.home[prog - 51];
+          return { x: h[1] + 0.5, y: h[0] + 0.5 };
+        }
+        var off = [[-0.22, -0.22], [-0.22, 0.22], [0.22, -0.22], [0.22, 0.22]][ti];
+        return { x: c.center[1] + off[1], y: c.center[0] + off[0] };
+      }
+
+      /* corner boxes in board order: red top-left, green top-right, blue bottom-left, yellow bottom-right */
+      function diceOwner() {
+        // while a roll is resolving the dice stays with the roller; otherwise it waits in the next player's corner
+        if ((G.phase === "rolling" || G.phase === "move" || G.phase === "anim" || G.phase === "wait" || G.over) && G.lastRoller >= 0) {
+          return G.lastRoller;
+        }
+        return G.current;
+      }
+      function podHTML(colorIdx, isRight) {
+        var c = COLORS[colorIdx];
+        var pi = -1;
+        G.players.forEach(function (p, i) { if (p.color === colorIdx) pi = i; });
+        var pips = "";
+        for (var k = 0; k < 9; k++) pips += '<span class="pip"></span>';
+        if (pi === -1) {
+          return '<div class="pod empty' + (isRight ? " right" : "") + '" style="--c:' + c.main + '">' +
+            '<span class="avatar" style="background:radial-gradient(circle at 35% 30%,' + c.light + "," + c.main + " 60%," + c.dark + ')">★</span>' +
+            '<span class="who"><span class="nm">' + c.name + ' ঘর</span><span class="meta">খালি</span></span>' +
+            '<button type="button" class="corner-dice" disabled aria-hidden="true" tabindex="-1">' + pips + "</button></div>";
+        }
+        var p = G.players[pi];
+        var homeCount = p.tokens.filter(function (t) { return t === 56; }).length;
+        var dots = "";
+        for (var d = 0; d < 4; d++) dots += d < homeCount ? "●" : "○";
+        var meta = p.rank ? "🏆 " + ORDINAL[p.rank - 1] + " হয়েছে" :
+          (G.mode === "team" && homeCount === 4 ? "✅ সব ঘরে পৌঁছেছে" :
+          G.mode === "team" ? "🤝 টিম " + (p.team === 0 ? "A" : "B") + " " + (p.type === "cpu" ? "🤖" : "👤") :
+          (p.type === "cpu" ? "🤖 কম্পিউটার" : "👤 বন্ধু"));
+        var isActive = pi === G.current && !G.over;
+        var hasDice = pi === diceOwner();
+        var canRoll = isActive && G.phase === "roll" && p.type === "friend";
+        return '<div class="pod' + (isRight ? " right" : "") + (isActive ? " active" : "") + (hasDice ? " dice-here" : "") +
+          '" style="--c:' + c.main + '">' +
+          '<span class="turn-badge">পালা</span>' +
+          '<span class="avatar" style="background:radial-gradient(circle at 35% 30%,' + c.light + "," + c.main + " 60%," + c.dark + ')">' +
+          (p.type === "cpu" ? "🤖" : "★") + "</span>" +
+          '<span class="who"><span class="nm">' + esc(p.name) + '</span><span class="meta">' + meta +
+          ' <span class="dots" title="ঘরে পৌঁছেছে">' + dots + "</span></span></span>" +
+          '<button type="button" class="corner-dice' + (canRoll ? " can-roll" : "") + '" data-roll="' + pi + '"' +
+          (canRoll ? "" : " disabled") + ' aria-label="' + esc(p.name) + '-এর ছক্কা' + (canRoll ? " — চাপ দিয়ে ফেলো" : "") + '">' +
+          pips + "</button></div>";
+      }
+
+      function render() {
+        if (!G) return;
+        // four corner boxes; the dice sits in the current player's corner
+        // only rebuild when something actually changed — render() runs on every
+        // token step, and rebuilding the pods each step makes moves feel slow
+        var topHTML = podHTML(0, false) + podHTML(1, true);
+        var bottomHTML = podHTML(3, false) + podHTML(2, true);
+        if (render._top !== topHTML) { render._top = topHTML; $("topPods").innerHTML = topHTML; }
+        if (render._bottom !== bottomHTML) { render._bottom = bottomHTML; $("bottomPods").innerHTML = bottomHTML; }
+        setDice(G.dice);
+        // tokens (with stacking offsets)
+        var groups = {};
+        G.players.forEach(function (p, pi) {
+          p.tokens.forEach(function (_, ti) {
+            var xy = tokenXY(p, ti);
+            var key = xy.x.toFixed(2) + "," + xy.y.toFixed(2);
+            (groups[key] = groups[key] || []).push({ pi: pi, ti: ti, x: xy.x, y: xy.y });
+          });
+        });
+        Object.keys(groups).forEach(function (key) {
+          var g = groups[key], n = g.length;
+          g.forEach(function (item, idx) {
+            var el = tokenEls[item.pi + "-" + item.ti];
+            if (!el) return;
+            var dx = 0, dy = 0, scale = 1;
+            if (n === 2) { dx = idx === 0 ? -0.19 : 0.19; scale = 0.8; }
+            else if (n === 3) { var o3 = [[0, -0.2], [-0.2, 0.16], [0.2, 0.16]][idx]; dx = o3[0]; dy = o3[1]; scale = 0.7; }
+            else if (n >= 4) { var o4 = [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]][idx % 4]; dx = o4[0]; dy = o4[1]; scale = n > 4 ? 0.55 : 0.64; }
+            el.style.left = ((item.x + dx) / 15 * 100) + "%";
+            el.style.top = ((item.y + dy) / 15 * 100) + "%";
+            el.style.transform = "translate(-50%,-50%) scale(" + scale + ")";
+            var isMovable = G.phase === "move" && item.pi === G.mover && G.movable.indexOf(item.ti) !== -1;
+            el.classList.toggle("movable", isMovable);
+            el.style.zIndex = isMovable ? 45 : item.pi === G.current ? 30 : 20;
+          });
+        });
+      }
+
+      /* ================= dice ================= */
+      var PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+      function setDice(v) {
+        // every corner tray gets the pips; CSS only shows them in the tray that holds the dice
+        Array.prototype.forEach.call(document.querySelectorAll(".corner-dice"), function (diceEl) {
+          var pips = diceEl.children;
+          for (var i = 0; i < 9; i++) pips[i].classList.toggle("on", PIPS[v].indexOf(i) !== -1);
+        });
+      }
+
+      /* ================= rules helpers ================= */
+      function opponentCountAt(pi, globalIdx) {
+        var n = 0;
+        G.players.forEach(function (p, i) {
+          if (!isOpponent(pi, i)) return; // partner tokens never block or get captured
+          p.tokens.forEach(function (t) {
+            if (t >= 0 && t <= 50 && globalOf(p, t) === globalIdx) n++;
+          });
+        });
+        return n;
+      }
+      function movableTokens(pi, dice) {
+        var p = G.players[pi], res = [];
+        p.tokens.forEach(function (t, ti) {
+          if (t === 56) return;
+          if (t === -1) { if (dice === 6) res.push(ti); return; }
+          var dest = t + dice;
+          if (dest > 56) return;
+          if (dest <= 50) {
+            var g = globalOf(p, dest);
+            if (!SAFE[g] && opponentCountAt(pi, g) >= 2) return; // block
+          }
+          res.push(ti);
+        });
+        return res;
+      }
+      function inDanger(pi, progress) {
+        if (progress < 0 || progress > 50) return false;
+        var p = G.players[pi], g = globalOf(p, progress);
+        if (SAFE[g]) return false;
+        var danger = false;
+        G.players.forEach(function (op, i) {
+          if (!isOpponent(pi, i) || danger) return;
+          op.tokens.forEach(function (t) {
+            if (t < 0 || t > 50) return;
+            var og = globalOf(op, t);
+            var dist = (g - og + 52) % 52;
+            if (dist >= 1 && dist <= 6) danger = true;
+          });
+        });
+        return danger;
+      }
+
+      /* ================= turn flow ================= */
+      function scheduleBot(seq) {
+        if (!G || G.over || cur().type !== "cpu" || G.phase !== "roll") return;
+        setTimeout(function () {
+          if (seq !== gameSeq || !G || G.over) return;
+          if (cur().type === "cpu" && G.phase === "roll") rollDice(seq);
+        }, 450);
+      }
+      function advanceTurn(seq) {
+        G.consecSix = 0;
+        do { G.current = (G.current + 1) % G.players.length; } while (G.players[G.current].rank);
+        G.phase = "roll"; G.movable = []; G.mover = G.current;
+        // no turn banner: the glowing corner box already shows whose turn it is
+        render();
+        scheduleBot(seq);
+      }
+      function extraTurn(seq) {
+        // no text over the board: the glowing corner box shows whose turn it is
+        G.phase = "roll"; G.movable = []; G.mover = G.current;
+        render();
+        scheduleBot(seq);
+      }
+
+      async function rollDice(seq) {
+        if (!G || G.over || G.phase !== "roll") return;
+        G.phase = "rolling"; G.lastRoller = G.current;
+        render();
+        sfx.dice();
+        var diceEl = document.querySelector(".pod.dice-here .corner-dice");
+        if (diceEl) diceEl.classList.add("rolling");
+        // ছক্কা ঘুরতে ঘুরতে পয়েন্ট বদলায়, শেষে আসল পয়েন্টে এসে থামে
+        var spin = setInterval(function () { setDice(1 + Math.floor(Math.random() * 6)); }, 55);
+        await sleep(540);
+        clearInterval(spin);
+        if (diceEl) {
+          diceEl.classList.remove("rolling");
+          diceEl.classList.add("settled");
+          setTimeout(function () { diceEl.classList.remove("settled"); }, 260);
+        }
+        if (seq !== gameSeq) return;
+        var value = 1 + Math.floor(Math.random() * 6);
+        G.dice = value;
+        setDice(value);
+        // ছক্কার চিৎকার: 1 = শুধু কানা!, 2-5 = সংখ্যাটা!, 6 = ছক্কা!
+        playVoice("voice" + value);
+        var p = cur();
+        if (value === 6) G.consecSix++; else G.consecSix = 0;
+
+        if (G.consecSix >= 3) {
+          sfx.bad();
+          G.phase = "wait"; render();
+          await sleep(950);
+          if (seq !== gameSeq) return;
+          advanceTurn(seq);
+          return;
+        }
+
+        var mover = effectiveMover(G.current); // finished teammate moves partner's tokens
+        G.mover = mover;
+        var movable = movableTokens(mover, value);
+        if (!movable.length) {
+          G.phase = "wait"; render();
+          await sleep(950);
+          if (seq !== gameSeq) return;
+          if (value === 6) extraTurn(seq);
+          else advanceTurn(seq);
+          return;
+        }
+
+        G.movable = movable;
+        G.phase = "move";
+        render();
+
+        if (p.type === "cpu") {
+          await sleep(380);
+          if (seq !== gameSeq || G.phase !== "move") return;
+          moveToken(mover, chooseBotMove(mover, value, movable), seq);
+        } else if (movable.length === 1) {
+          await sleep(300);
+          if (seq !== gameSeq || G.phase !== "move") return;
+          moveToken(mover, movable[0], seq);
+        }
+      }
+
+      function onTokenTap(pi, ti) {
+        if (!G || G.over || G.phase !== "move") return;
+        if (pi !== G.mover || cur().type !== "friend") return;
+        if (G.movable.indexOf(ti) === -1) return;
+        moveToken(pi, ti, gameSeq);
+      }
+
+      async function moveToken(pi, ti, seq) {
+        var p = G.players[pi], dice = G.dice;
+        G.phase = "anim"; G.movable = [];
+        render();
+        var captured = [], reachedHome = false, landedStar = false;
+
+        var movingEl = tokenEls[pi + "-" + ti];
+        if (p.tokens[ti] === -1) {
+          p.tokens[ti] = 0;
+          sfx.out();
+          render();
+          if (movingEl) {
+            movingEl.classList.remove("coming-out");
+            void movingEl.offsetWidth; // অ্যানিমেশন আবার শুরু করার জন্য
+            movingEl.classList.add("coming-out");
+            setTimeout(function () { movingEl.classList.remove("coming-out"); }, 460);
+          }
+          await sleep(430);
+        } else {
+          for (var step = 0; step < dice; step++) {
+            p.tokens[ti]++;
+            sfx.step();
+            render();
+            if (movingEl) {
+              movingEl.classList.remove("stepping");
+              void movingEl.offsetWidth;
+              movingEl.classList.add("stepping");
+            }
+            await sleep(125);
+            if (seq !== gameSeq) return;
+          }
+          if (movingEl) movingEl.classList.remove("stepping");
+        }
+        if (seq !== gameSeq) return;
+        var prog = p.tokens[ti];
+
+        if (prog === 56) { reachedHome = true; sfx.home(); }
+        if (prog >= 0 && prog <= 50) {
+          var g = globalOf(p, prog);
+          if (SAFE[g]) {
+            // ★ স্টারের (নিরাপদ) ঘরে গুটি থামলেই: সাহস থাকলে কেটে দেখা!
+            landedStar = true;
+            playVoice("voiceStar");
+          } else {
+            G.players.forEach(function (op, oi) {
+              if (!isOpponent(pi, oi)) return; // সঙ্গীর গুটি কাটা যাবে না
+              op.tokens.forEach(function (t, oti) {
+                if (t >= 0 && t <= 50 && globalOf(op, t) === g) captured.push({ pi: oi, ti: oti });
+              });
+            });
+          }
+        }
+        if (captured.length) {
+          playVoice("voiceCapture"); // গুটি কাটলে: আমার আবেগ কাজ করেছে, বিবেক কাজ করেনি!
+          if (navigator.vibrate) navigator.vibrate(120);
+          var capEls = captured.map(function (cap) { return tokenEls[cap.pi + "-" + cap.ti]; });
+          var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          capEls.forEach(function (el) {
+            if (!el) return;
+            el.classList.add("fly", "captured");
+            el.style.zIndex = 60;
+            if (!reduced) { el.style.left = "50%"; el.style.top = "50%"; } // প্রথমে ঘুরতে ঘুরতে মাঝখানে
+          });
+          if (!reduced) {
+            await sleep(320);
+            if (seq !== gameSeq) return;
+          }
+          captured.forEach(function (cap) { G.players[cap.pi].tokens[cap.ti] = -1; });
+          render(); // এবার ঘুরতে ঘুরতে নিজের ঘরে
+          await sleep(reduced ? 250 : 400);
+          capEls.forEach(function (el) { if (el) el.classList.remove("fly", "captured"); });
+          if (seq !== gameSeq) return;
+        }
+
+        // team mode: the team wins only when BOTH partners have all tokens home
+        if (G.mode === "team") {
+          var mates = G.players.filter(function (x) { return x.team === p.team; });
+          if (mates.every(allHome)) {
+            G.winningTeam = p.team;
+            G.players.forEach(function (x, xi) {
+              x.rank = x.team === p.team ? 1 : 2;
+              if (x.team === p.team) G.rankings.push(xi);
+            });
+            G.players.forEach(function (x, xi) { if (x.team !== p.team) G.rankings.push(xi); });
+            playVoice("voiceTeamWin"); // টিম জিতলে: কালকে আবার আসিস, ভরে দেব!
+            render();
+            gameOver(seq);
+            return;
+          }
+        }
+        // player finished all 4?
+        else if (p.tokens.every(function (t) { return t === 56; }) && !p.rank) {
+          p.rank = G.rankings.length + 1;
+          G.rankings.push(pi);
+          if (p.rank === 1) playVoice("voiceWin");       // প্রথমজন জিতলে: ভরে দিয়েছি!
+          else if (p.rank === 2) playVoice("voiceWin2"); // দ্বিতীয়জন জিতলে: একদম কোপাইছি!
+          else sfx.win();
+          var remaining = G.players.filter(function (x) { return !x.rank; });
+          render();
+          if (remaining.length <= 1) {
+            if (remaining.length === 1) {
+              remaining[0].rank = G.rankings.length + 1;
+              G.rankings.push(G.players.indexOf(remaining[0]));
+            }
+            gameOver(seq);
+            return;
+          }
+          G.phase = "wait"; render();
+          // give the winner's dialogue time to finish before the next turn starts
+          await sleep(p.rank === 1 ? 1800 : p.rank === 2 ? 2300 : 1600);
+          if (seq !== gameSeq) return;
+          advanceTurn(seq);
+          return;
+        }
+
+        if (captured.length) {
+          // let the আবেগ-বিবেক line finish before the next roll can cut it off
+          await sleep(750);
+          if (seq !== gameSeq) return;
+        } else if (landedStar && soundOn) {
+          // let the সাহস থাকলে কেটে দেখা line finish before the next roll
+          await sleep(1050);
+          if (seq !== gameSeq) return;
+        }
+        if (captured.length || reachedHome || dice === 6) {
+          extraTurn(seq);
+        } else {
+          advanceTurn(seq);
+        }
+      }
+
+      function chooseBotMove(pi, dice, movable) {
+        var p = G.players[pi], best = movable[0], bestScore = -Infinity;
+        movable.forEach(function (ti) {
+          var t = p.tokens[ti], score = Math.random() * 6;
+          if (t === -1) {
+            score += 55;
+            if (opponentCountAt(pi, COLORS[p.color].start) === 1) score += 90; // capture on exit (start is safe, so no) — kept harmless
+          } else {
+            var dest = t + dice;
+            score += dest * 0.55;
+            if (dest === 56) score += 85;
+            if (t <= 50 && dest >= 51) score += 38;               // enter home column
+            if (dest <= 50) {
+              var g = globalOf(p, dest);
+              if (!SAFE[g] && opponentCountAt(pi, g) === 1) score += 110; // capture
+              if (SAFE[g]) score += 28;
+              else if (inDanger(pi, dest)) score -= 24;
+            }
+            if (inDanger(pi, t)) score += 30;                     // escape danger
+          }
+          if (score > bestScore) { bestScore = score; best = ti; }
+        });
+        return best;
+      }
+
+      function gameOver(seq) {
+        G.over = true; G.phase = "over"; G.movable = [];
+        render();
+        var medals = ["🥇", "🥈", "🥉", "🎖️"];
+        if (G.mode === "team") {
+          var teamName = function (t) {
+            return G.players.filter(function (x) { return x.team === t; })
+              .map(function (x) { return x.name; }).join(" + ");
+          };
+          $("winTitle").textContent = "🤝 টিম " + (G.winningTeam === 0 ? "A" : "B") + " জিতেছে!";
+          $("winSub").textContent = teamName(G.winningTeam) + " — অভিনন্দন! 🎉";
+          $("rankList").innerHTML = [G.winningTeam, 1 - G.winningTeam].map(function (t, i) {
+            return '<li><span class="pos">' + medals[i] + " " + ORDINAL[i] + '</span>' +
+              '<span class="team-tag ' + (t === 0 ? "tA" : "tB") + '">টিম ' + (t === 0 ? "A" : "B") + "</span>" +
+              esc(teamName(t)) + "</li>";
+          }).join("");
+        } else {
+        var winner = G.players[G.rankings[0]];
+        $("winTitle").textContent = winner.name + " জিতেছে!";
+        $("winSub").textContent = "অভিনন্দন! 🎉";
+        $("rankList").innerHTML = G.rankings.map(function (pi, i) {
+          var p = G.players[pi], c = COLORS[p.color];
+          return '<li><span class="pos">' + medals[i] + " " + ORDINAL[i] + '</span>' +
+            '<span class="pawn-dot" style="width:26px;height:26px;font-size:11px;background:radial-gradient(circle at 35% 30%,' +
+            c.light + "," + c.main + " 60%," + c.dark + ')">★</span>' + esc(p.name) + "</li>";
+        }).join("");
+        }
+        setTimeout(function () {
+          if (seq !== gameSeq) return;
+          $("winOverlay").classList.add("show");
+          confetti();
+        }, 700);
+      }
+      function confetti() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        var colors = ["#e53935", "#43a047", "#f9a825", "#1e88e5", "#8e24aa", "#fb8c00"];
+        for (var i = 0; i < 90; i++) {
+          var d = document.createElement("div");
+          d.className = "confetti";
+          d.style.left = Math.random() * 100 + "vw";
+          d.style.background = colors[i % colors.length];
+          d.style.animation = "fall " + (2.2 + Math.random() * 1.8) + "s linear " + (Math.random() * 0.7) + "s forwards";
+          if (Math.random() > 0.5) d.style.borderRadius = "50%";
+          document.body.appendChild(d);
+          (function (el) { setTimeout(function () { el.remove(); }, 5200); })(d);
+        }
+      }
+
+      /* ================= controls ================= */
+      $("startBtn").addEventListener("click", function () { sfx.out(); startGame(); });
+      // tapping the dice in your own corner rolls it (pods are re-rendered, so delegate)
+      ["topPods", "bottomPods"].forEach(function (id) {
+        $(id).addEventListener("click", function (e) {
+          var btn = e.target.closest ? e.target.closest(".corner-dice.can-roll") : null;
+          if (!btn || !G || G.over || G.phase !== "roll") return;
+          if (+btn.getAttribute("data-roll") !== G.current || cur().type !== "friend") return;
+          rollDice(gameSeq);
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if ((e.code === "Space" || e.code === "Enter") && G && !$("winOverlay").classList.contains("show") &&
+            G.phase === "roll" && cur().type === "friend" && document.activeElement.tagName !== "INPUT") {
+          e.preventDefault();
+          rollDice(gameSeq);
+        }
+      });
+      /* আগে 👥/↺ বাটনে পরপর দুই ট্যাপেই কোনো সতর্কবার্তা ছাড়া খেলা থেকে
+         বের/রিস্টার্ট হয়ে যেত — উপরের ছক্কার পাশে বাটন থাকায় ভুল ট্যাপ বা
+         ডাবল-ট্যাপেই চলতি খেলা হারিয়ে যেত। এখন পপআপে নিশ্চিত করতে হয়,
+         আর পপআপের বাইরে ট্যাপ করলেও খেলা চলতেই থাকে। */
+      var confirmAction = null;
+      function openConfirm(title, text, yesLabel, action) {
+        $("confirmTitle").textContent = title;
+        $("confirmText").textContent = text;
+        $("confirmYes").textContent = yesLabel;
+        confirmAction = action;
+        $("confirmOverlay").classList.add("show");
+      }
+      function closeConfirm() {
+        $("confirmOverlay").classList.remove("show");
+        confirmAction = null;
+      }
+      $("confirmNo").addEventListener("click", closeConfirm);
+      $("confirmYes").addEventListener("click", function () {
+        var action = confirmAction;
+        closeConfirm();
+        if (action) action();
+      });
+      $("confirmOverlay").addEventListener("click", function (e) {
+        if (e.target === this) closeConfirm(); // বাইরে ট্যাপ = খেলা চালাও
+      });
+      function exitToSetup() {
+        gameSeq++;
+        G = null;
+        $("winOverlay").classList.remove("show");
+        document.body.classList.remove("playing");
+        $("gameView").classList.remove("show");
+        $("setupView").style.display = "";
+        renderSlots();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      $("restartBtn").addEventListener("click", function () {
+        openConfirm("আবার শুরু করবে?", "চলতি খেলাটা শেষ হয়ে একই খেলোয়াড়দের নিয়ে নতুন খেলা শুরু হবে।",
+          "হ্যাঁ, আবার শুরু করো", function () { startGame(); });
+      });
+      $("playersBtn").addEventListener("click", function () {
+        openConfirm("খেলা ছেড়ে বের হবে?", "চলতি খেলাটা হারিয়ে যাবে, খেলোয়াড় বাছাইয়ের পেজে ফিরে যাবে।",
+          "হ্যাঁ, বের হও", exitToSetup);
+      });
+      $("againBtn").addEventListener("click", function () { startGame(); });
+      $("changeBtn").addEventListener("click", exitToSetup);
+      /* খেলার সময় লং-প্রেসে ব্রাউজারের মেনু এসে খেলা আটকাবে না */
+      document.addEventListener("contextmenu", function (e) {
+        if (document.body.classList.contains("playing")) e.preventDefault();
+      });
+      /* watchdog: ছক্কা ঘোরা/গুটি চলা/অপেক্ষার মাঝে কোনো কারণে খেলা আটকে
+         গেলে (ফোনের টাইমার থামিয়ে দেওয়া, অপ্রত্যাশিত error) 7 সেকেন্ড পর
+         নিজে থেকে পালা সেরে উঠবে — আটকে গিয়ে খেলা ছাড়তে হবে না */
+      var watchdogSig = "", watchdogSince = 0;
+      setInterval(function () {
+        if (!G || G.over || (G.phase !== "rolling" && G.phase !== "anim" && G.phase !== "wait")) {
+          watchdogSig = "";
+          return;
+        }
+        var sig = G.phase + "|" + G.current + "|" + G.dice + "|" +
+          G.players.map(function (p) { return p.tokens.join(","); }).join(";");
+        var now = Date.now();
+        if (sig !== watchdogSig) { watchdogSig = sig; watchdogSince = now; return; }
+        if (now - watchdogSince > 7000) {
+          gameSeq++; // আটকে থাকা পুরনো async ধাপ বাতিল
+          G.phase = "roll"; G.movable = []; G.mover = G.current;
+          watchdogSig = "";
+          render();
+          scheduleBot(gameSeq);
+        }
+      }, 1000);
+      $("settingsBtn").addEventListener("click", function () { $("settingsOverlay").classList.add("show"); });
+      $("settingsClose").addEventListener("click", function () { $("settingsOverlay").classList.remove("show"); });
+      $("settingsOverlay").addEventListener("click", function (e) {
+        if (e.target === this) this.classList.remove("show");
+      });
+      $("rulesBtn").addEventListener("click", function () { $("rulesOverlay").classList.add("show"); });
+      $("rulesClose").addEventListener("click", function () { $("rulesOverlay").classList.remove("show"); });
+      $("rulesOverlay").addEventListener("click", function (e) {
+        if (e.target === this) this.classList.remove("show");
+      });
+    </script>
+  </body>
+</html>
